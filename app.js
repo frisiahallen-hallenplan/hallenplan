@@ -248,7 +248,10 @@ function render() {
   }).join('');
   let html = `<div class="planner-grid ${isDay ? 'day-view' : ''}"><div class="day-head"></div>${headers}`;
   const layouts = new Map(days.map(day => [isoDate(day), layoutDay(visible.filter(event => event.occurrenceDate === isoDate(day)))]));
-  for (let hour = 8; hour <= 21; hour++) {
+  // Normal 8 bis 21 Uhr; beginnt ein Termin früher oder später, wächst das Raster mit
+  const startHour = event => Math.floor(minutes(event.start) / 60);
+  const firstHour = Math.min(8, ...visible.map(startHour)), lastHour = Math.max(21, ...visible.map(startHour));
+  for (let hour = firstHour; hour <= lastHour; hour++) {
     html += `<div class="time-label">${String(hour).padStart(2, '0')}:00</div>`;
     html += days.map(day => {
       const dayEvents = visible.filter(event => event.occurrenceDate === isoDate(day) && Number(event.start.slice(0, 2)) === hour);
