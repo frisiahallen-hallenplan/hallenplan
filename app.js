@@ -141,6 +141,16 @@ function parseSheetDate(value) {
 // "Überschreibt"-Spalte: 'tag' = ganzen Tag, 'zeitraum' = nur überschneidende Termine derselben Halle ausblenden
 function normVorrang(value) { const text = String(value || '').toLowerCase(); return text.includes('tag') ? 'tag' : text.includes('zeit') ? 'zeitraum' : ''; }
 function minutes(time) { const [h, m] = String(time || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); }
+// Google liefert z. B. "8:00" – einheitlich auf "08:00" bringen
+function normZeit(value) {
+  const text = String(value || '').trim();
+  const match = text.match(/(\d{1,2}):(\d{2})/);
+  if (!match) return text;
+  let hour = Number(match[1]);
+  if (/pm/i.test(text) && hour < 12) hour += 12;
+  if (/am/i.test(text) && hour === 12) hour = 0;
+  return `${String(hour).padStart(2, '0')}:${match[2]}`;
+}
 function withoutOverridden(list) {
   const overrides = list.filter(item => item.override);
   return list.filter(item => item.override || !overrides.some(o => o.hall === item.hall && o.occurrenceDate === item.occurrenceDate &&
