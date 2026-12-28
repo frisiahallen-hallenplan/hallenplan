@@ -254,7 +254,7 @@ function render() {
   for (let hour = firstHour; hour <= lastHour; hour++) {
     html += `<div class="time-label">${String(hour).padStart(2, '0')}:00</div>`;
     html += days.map(day => {
-      const dayEvents = visible.filter(event => event.occurrenceDate === isoDate(day) && Number(event.start.slice(0, 2)) === hour);
+      const dayEvents = visible.filter(event => event.occurrenceDate === isoDate(day) && startHour(event) === hour);
       const cards = dayEvents.map(event => `<article class="event ${event.type} ${hallClasses[event.hall] || ''}" data-id="${event.id}" style="${eventStyle(event, layouts.get(isoDate(day)).get(event))}"><strong>${event.title}</strong><small>${event.start} - ${event.end} · ${event.hall}</small></article>`).join('');
       return `<div class="day-column">${cards}</div>`;
     }).join('');
