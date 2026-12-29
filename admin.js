@@ -417,10 +417,24 @@ $('importAppend').onclick = async () => {
 $('printButton').onclick = () => $('printDialog').showModal();
 $('printClose').onclick = () => $('printDialog').close();
 $('printCancel').onclick = () => $('printDialog').close();
+function zeigeDruckZeitraum() {
+  const eigener = $('printRange').value === 'eigener';
+  $('printDates').hidden = !eigener;
+  if (eigener && !$('printFrom').value && !$('printTo').value) $('printFrom').value = $('printTo').value = todayIso();
+}
+$('printRange').addEventListener('change', zeigeDruckZeitraum);
+['printFrom', 'printTo'].forEach(id => $(id).addEventListener('input', () => $('printTo').setCustomValidity('')));
 $('printGo').onclick = () => {
+  const modus = $('printRange').value;
+  const zeitraum = { von: $('printFrom').value, bis: $('printTo').value };
+  if (modus === 'eigener') {
+    $('printTo').setCustomValidity(window.friesenhallenDruck.pruefeZeitraum(zeitraum.von, zeitraum.bis));
+    if (!$('printTo').reportValidity()) return;
+  }
   $('printDialog').close();
-  window.friesenhallenDruck.drucken(termine, $('printRange').value, $('printFormat').value);
+  window.friesenhallenDruck.drucken(termine, modus, $('printFormat').value, zeitraum);
 };
+zeigeDruckZeitraum(); // Browser merken sich nach dem Neuladen evtl. die Auswahl
 
 // ---------- Start ----------
 if (passwort) {
