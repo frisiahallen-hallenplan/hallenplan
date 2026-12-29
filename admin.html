@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261109e">
+  <link rel="stylesheet" href="styles.css?v=20261229">
 </head>
 <body>
   <header class="topbar">
@@ -112,12 +112,17 @@
       <option value="zwei">2 Wochen (aktuelle + nächste Woche)</option>
       <option value="monat">Aktueller Monat</option>
       <option value="naechsterMonat">Nächster Monat</option>
+      <option value="eigener">Eigener Zeitraum (von – bis)</option>
     </select></label>
+    <div class="form-grid print-dates" id="printDates" hidden>
+      <label>Von<input id="printFrom" type="date"></label>
+      <label>Bis<input id="printTo" type="date"></label>
+    </div>
     <label class="print-format">Format (Wochen)<select id="printFormat">
       <option value="hoch">Hochformat – Tage untereinander</option>
       <option value="quer">Querformat – Tage in zwei Spalten</option>
     </select></label>
-    <p class="admin-note print-note">Der Monatsplan wird immer im Querformat gedruckt. Im Druckfenster als Drucker <strong>„Als PDF speichern“</strong> wählen – oder direkt auf Papier drucken.</p>
+    <p class="admin-note print-note">Der Monatsplan wird immer im Querformat gedruckt. Ein eigener Zeitraum über 7 Tage bekommt eine Seite je Kalenderwoche. Im Druckfenster als Drucker <strong>„Als PDF speichern“</strong> wählen – oder direkt auf Papier drucken.</p>
     <div class="form-actions">
       <button class="secondary-button" value="cancel" type="button" id="printCancel">Abbrechen</button>
       <button class="primary-button" type="button" id="printGo">Drucken / PDF</button>
@@ -126,7 +131,7 @@
 
   <div class="toast" id="toast" role="status"></div>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="druck.js?v=20261109e"></script>
-  <script src="admin.js?v=20261109e"></script>
+  <script src="druck.js?v=20261229"></script>
+  <script src="admin.js?v=20261229"></script>
 </body>
 </html>
