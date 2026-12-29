@@ -68,9 +68,11 @@
   // ---------- Seitenaufbau ----------
   function kopf(titel, unter) { return `<header><h1>${esc(titel)}</h1><p>${esc(unter)}</p></header>`; }
   // quer: Tage auf zwei Spalten verteilt (Querformat), sonst eine Liste untereinander (Hochformat)
-  function wochenSeite(liste, montag, fuss, quer) {
-    const sonntag = addDays(montag, 6);
-    const tage = [...Array(7)].map((_, i) => {
+  // Normal eine ganze Woche ab Montag; beim eigenen Zeitraum auch weniger Tage ab beliebigem Wochentag
+  function wochenSeite(liste, montag, fuss, quer, anzahl = 7) {
+    const letzter = addDays(montag, anzahl - 1);
+    const wochen = [...new Set([kalenderwoche(montag), kalenderwoche(letzter)])].join('/');
+    const tage = [...Array(anzahl)].map((_, i) => {
       const tag = addDays(montag, i);
       return { tag, termine: liste.filter(e => e.occurrenceDate === isoDate(tag)) };
     });
@@ -83,11 +85,11 @@
         : `<tr>${name}<td colspan="${quer ? 2 : 3}" class="leer">Keine Termine</td></tr>`) + '</tbody>';
     }).join('')}</table>`;
     let inhalt;
-    if (quer) {
+    if (quer && anzahl > 1) {
       // Trennstelle so wählen, dass beide Spalten etwa gleich lang werden
       const hoehe = tage.map(t => Math.max(t.termine.length, 1) + 0.6);
-      let teilung = 4, kleinste = Infinity;
-      for (let k = 2; k <= 5; k++) {
+      let teilung = 1, kleinste = Infinity;
+      for (let k = 1; k < anzahl; k++) {
         const links = hoehe.slice(0, k).reduce((a, b) => a + b, 0), rechts = hoehe.slice(k).reduce((a, b) => a + b, 0);
         if (Math.max(links, rechts) < kleinste) { kleinste = Math.max(links, rechts); teilung = k; }
       }
@@ -95,7 +97,7 @@
     } else {
       inhalt = tabelle(tage);
     }
-    return `<section class="seite woche-seite${quer ? ' quer' : ''}">${kopf(`${HALLE} – Belegung`, `SV Frisia 03 · ${deDate(montag)} – ${deDate(sonntag)} (KW ${kalenderwoche(montag)})`)}${inhalt}${fuss}</section>`;
+    return `<section class="seite woche-seite${quer ? ' quer' : ''}">${kopf(`${HALLE} – Belegung`, `SV Frisia 03 · ${anzahl > 1 ? `${deDate(montag)} – ` : ''}${deDate(letzter)} (KW ${wochen})`)}${inhalt}${fuss}</section>`;
   }
   function monatsSeite(liste, ersterTag, fuss) {
     const letzterTag = new Date(ersterTag.getFullYear(), ersterTag.getMonth() + 1, 0);
@@ -144,8 +146,28 @@ footer{margin-top:8px;font-size:8.5pt;color:#6f8180}`;
 @media print{body{padding:0}.leiste{display:none}}`;
   const MOBIL = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
-  // modus: 'diese' | 'naechste' | 'zwei' | 'monat' | 'naechsterMonat'
-  function teile(rows, modus, heute = new Date(), ausrichtung = 'hoch') {
+  // Eigener Zeitraum: bis 7 Tage auf eine Seite, sonst eine Seite je Kalenderwoche
+  function abschnitte(von, bis) {
+    const tageBis = (a, b) => Math.round((b - a) / 86400000) + 1;
+    if (tageBis(von, bis) <= 7) return [{ start: von, anzahl: tageBis(von, bis) }];
+    const result = [];
+    for (let start = von; start <= bis; start = addDays(weekStart(start), 7)) {
+      const sonntag = addDays(weekStart(start), 6);
+      result.push({ start, anzahl: tageBis(start, sonntag < bis ? sonntag : bis) });
+    }
+    return result;
+  }
+  // Liefert eine Fehlermeldung oder '' (von/bis als JJJJ-MM-TT)
+  function pruefeZeitraum(von, bis) {
+    const a = new Date(`${von}T00:00:00`), b = new Date(`${bis}T00:00:00`);
+    if (isNaN(a) || isNaN(b)) return 'Bitte Beginn und Ende auswählen.';
+    if (b < a) return 'Das Ende darf nicht vor dem Beginn liegen.';
+    if (b > addDays(a, 366)) return 'Bitte höchstens ein Jahr auswählen.';
+    return '';
+  }
+
+  // modus: 'diese' | 'naechste' | 'zwei' | 'monat' | 'naechsterMonat' | 'eigener' (dann mit zeitraum { von, bis })
+  function teile(rows, modus, heute = new Date(), ausrichtung = 'hoch', zeitraum = {}) {
     const quer = ausrichtung === 'quer';
     const montag = weekStart(heute);
     const fuss = `<footer>Stand: ${deDate(heute)} · Quelle: Hallenplan (frisiahallen-hallenplan.github.io/hallenplan) · Spiele sind gelb hervorgehoben</footer>`;
@@ -155,6 +177,13 @@ footer{margin-top:8px;font-size:8.5pt;color:#6f8180}`;
       const letzter = new Date(erster.getFullYear(), erster.getMonth() + 1, 0);
       seiten = monatsSeite(termineImZeitraum(rows, erster, letzter), erster, fuss);
       dateiname = `Friesenhalle_${MONATE[erster.getMonth()]}_${erster.getFullYear()}`;
+    } else if (modus === 'eigener') {
+      const fehler = pruefeZeitraum(zeitraum.von, zeitraum.bis);
+      if (fehler) throw new Error(fehler);
+      const von = new Date(`${zeitraum.von}T00:00:00`), bis = new Date(`${zeitraum.bis}T00:00:00`);
+      const liste = termineImZeitraum(rows, von, bis);
+      seiten = abschnitte(von, bis).map(a => wochenSeite(liste, a.start, fuss, quer, a.anzahl)).join('');
+      dateiname = `Friesenhalle_${zeitraum.von}_bis_${zeitraum.bis}`;
     } else {
       const wochen = modus === 'diese' ? [montag] : modus === 'naechste' ? [addDays(montag, 7)] : [montag, addDays(montag, 7)];
       seiten = wochen.map(m => wochenSeite(termineImZeitraum(rows, m, addDays(m, 6)), m, fuss, quer)).join('');
@@ -163,15 +192,16 @@ footer{margin-top:8px;font-size:8.5pt;color:#6f8180}`;
     const format = quer || modus === 'monat' || modus === 'naechsterMonat' ? 'landscape' : 'portrait';
     return { dateiname, seiten, format };
   }
-  function dokument(rows, modus, heute = new Date(), ausrichtung = 'hoch') {
-    const { dateiname, seiten, format } = teile(rows, modus, heute, ausrichtung);
+  function dokument(rows, modus, heute = new Date(), ausrichtung = 'hoch', zeitraum = {}) {
+    const { dateiname, seiten, format } = teile(rows, modus, heute, ausrichtung, zeitraum);
     return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${dateiname}</title><style>${css(format)}</style></head><body>${seiten}</body></html>`;
   }
 
-  function drucken(rows, modus, ausrichtung = 'hoch') {
+  function drucken(rows, modus, ausrichtung = 'hoch', zeitraum = {}) {
     // iOS-Safari druckt aus einem iframe die ganze Seite – auf Handy/Tablet zur eigenen Druckseite wechseln
     if (MOBIL) {
-      location.href = `druck.html?modus=${encodeURIComponent(modus)}&format=${encodeURIComponent(ausrichtung)}`;
+      const eigener = modus === 'eigener' ? { von: zeitraum.von, bis: zeitraum.bis } : {};
+      location.href = `druck.html?${new URLSearchParams({ modus, format: ausrichtung, ...eigener })}`;
       return;
     }
     const frame = document.createElement('iframe');
@@ -181,9 +211,9 @@ footer{margin-top:8px;font-size:8.5pt;color:#6f8180}`;
       frame.contentWindow.print();
       setTimeout(() => frame.remove(), 60000);
     };
-    frame.srcdoc = dokument(rows, modus, new Date(), ausrichtung);
+    frame.srcdoc = dokument(rows, modus, new Date(), ausrichtung, zeitraum);
     document.body.append(frame);
   }
 
-  window.friesenhallenDruck = { drucken, dokument, teile, termineImZeitraum, css: format => css(format) + LEISTE_CSS };
+  window.friesenhallenDruck = { drucken, dokument, teile, termineImZeitraum, pruefeZeitraum, css: format => css(format) + LEISTE_CSS };
 })();
